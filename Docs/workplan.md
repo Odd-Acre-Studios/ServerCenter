@@ -7,6 +7,13 @@ Decisions Log / Known Edges before starting the next phase (house rule:
 
 ---
 
+## Open bugs
+
+- [ ] **The release check takes any error for "not released yet"** (found 2027-01-01). In `.github/workflows/ci.yml`, the step that runs
+  `gh release view` hides its output and treats every failure as "no such release". If GitHub can't be reached for a moment, the job builds
+  a version that is already out. Carry on only when the error is "release not found"; for any other error, print it and stop. Keep the
+  step's other rules, and check the file with actionlint.
+
 ## Current State
 
 - NOW AT v0.1.24 (2026-07-13), real hardware LIVE; the user runs the INSTALLED (Velopack) UI, not from
