@@ -1,8 +1,11 @@
 name: CI
 
-# Build and test the whole solution on every push and PR to main. Non-publishing and safe
-# to run against a non-functional scaffold. The release / image tracks (see
-# Docs/build-and-update.md) are separate workflows, added when we enable publishing.
+# Build and test the whole solution on every push and PR to main.
+#
+# Then, on main, if the tests passed on both systems: the three releases (see Docs/build-and-update.md), each only if
+# the current VersionPrefix has none yet. So: bump the version with Scripts/bump-version.sh -> commit -> push ->
+# release. A commit without a bump is tested and releases nothing. Each track has its own tag (agent-v, controller-v,
+# ui-v), so one that failed can be run again without the others. The tag goes on the commit that was tested.
 #
 # Matrix covers Linux and Windows because ServerCenter is cross-platform by design: the
 # controller and Ubuntu agent run on Linux, the Windows agent and the operator UI on Windows.
@@ -45,3 +48,226 @@ jobs:
 
       - name: Test
         run: dotnet test --solution ServerCenter.slnx --no-build --configuration Release
+
+  # The self-contained Linux agent. Native linux-x64 build; the same package installs on the host and every guest.
+  release-agent:
+    needs: build-test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # create the version tag/release
+    concurrency: release-agent
+    steps:
+      # Action versions verified against latest per the global rule (Node 24 runners).
+      - uses: actions/checkout@v7
+
+      - name: Read version from Directory.Build.props
+        id: version
+        run: |
+          v=$(grep -oE '<VersionPrefix>[^<]+</VersionPrefix>' Directory.Build.props \
+              | sed -E 's|</?VersionPrefix>||g' \
+              | tr -d '[:space:]')
+          if [[ -z "$v" ]]; then
+              echo "Could not read VersionPrefix from Directory.Build.props" >&2
+              exit 1
+          fi
+          echo "VERSION=$v"        >> "$GITHUB_OUTPUT"
+          echo "TAG=agent-v$v"     >> "$GITHUB_OUTPUT"
+          echo "Agent version: $v"
+
+      - name: Check whether this release already exists
+        id: tag-check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="${{ steps.version.outputs.TAG }}"
+          if gh release view "$tag" --json tagName >/dev/null 2>&1; then
+              echo "Release $tag already exists - nothing to do."
+              echo "SKIP=true"  >> "$GITHUB_OUTPUT"
+          else
+              echo "SKIP=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Only install the SDK if we are actually going to build/publish this version.
+      - uses: actions/setup-dotnet@v6
+        if: steps.tag-check.outputs.SKIP == 'false'
+        with:
+          global-json-file: global.json
+
+      - name: Package agent (linux-x64)
+        if: steps.tag-check.outputs.SKIP == 'false'
+        run: bash Scripts/publish-agent.sh linux-x64
+
+      - name: Package agent (linux-arm64)
+        if: steps.tag-check.outputs.SKIP == 'false'
+        run: bash Scripts/publish-agent.sh linux-arm64
+
+      - name: Create GitHub Release
+        if: steps.tag-check.outputs.SKIP == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${{ steps.version.outputs.TAG }}" --target "$GITHUB_SHA" \
+              artifacts/agent/linux-x64/*.tar.gz \
+              artifacts/agent/linux-arm64/*.tar.gz \
+              --title "Agent ${{ steps.version.outputs.VERSION }}" \
+              --notes "Self-contained ServerCenter agent (Linux). Extract and run \`sudo ./install.sh\`; see Deploy/README.md. Same package for the hypervisor host (node zero) and guests."
+
+  # The controller's container image, on GHCR. The HYPERVISOR pulls it (docker compose pull); it never needs the source
+  # tree or the .NET SDK.
+  release-controller:
+    needs: build-test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # create the version tag/release
+      packages: write   # push to GHCR
+    concurrency: release-controller
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/servercenter-controller
+    steps:
+      # Action versions verified against latest per the global rule (Node 24 runners).
+      - uses: actions/checkout@v7
+
+      - name: Read version from Directory.Build.props
+        id: version
+        run: |
+          v=$(grep -oE '<VersionPrefix>[^<]+</VersionPrefix>' Directory.Build.props \
+              | sed -E 's|</?VersionPrefix>||g' | tr -d '[:space:]')
+          if [[ -z "$v" ]]; then
+              echo "Could not read VersionPrefix from Directory.Build.props" >&2
+              exit 1
+          fi
+          echo "VERSION=$v"          >> "$GITHUB_OUTPUT"
+          echo "TAG=controller-v$v"  >> "$GITHUB_OUTPUT"
+          echo "Controller version: $v"
+
+      - name: Check whether this release already exists
+        id: tag-check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="${{ steps.version.outputs.TAG }}"
+          if gh release view "$tag" --json tagName >/dev/null 2>&1; then
+              echo "Release $tag already exists - nothing to do."
+              echo "SKIP=true"  >> "$GITHUB_OUTPUT"
+          else
+              echo "SKIP=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Log in to GHCR
+        if: steps.tag-check.outputs.SKIP == 'false'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Buildx
+        if: steps.tag-check.outputs.SKIP == 'false'
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build and push the controller image
+        if: steps.tag-check.outputs.SKIP == 'false'
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: Deploy/controller/Dockerfile
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:${{ steps.version.outputs.VERSION }}
+            ${{ env.IMAGE }}:latest
+          # The source label links the GHCR package to the repo (so its visibility can follow it).
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.version=${{ steps.version.outputs.VERSION }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Create GitHub Release (marks this version published)
+        if: steps.tag-check.outputs.SKIP == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${{ steps.version.outputs.TAG }}" --target "$GITHUB_SHA" \
+              --title "Controller ${{ steps.version.outputs.VERSION }}" \
+              --notes "Controller image \`${{ env.IMAGE }}:${{ steps.version.outputs.VERSION }}\` published to GHCR. On the hypervisor: copy Deploy/controller/docker-compose.yml + a templates/ dir, then \`docker compose pull && docker compose up -d\` (no source needed). First time, set the GHCR package visibility to public (or docker login ghcr.io)."
+
+  # The Windows operator UI: self-contained win-x64, then `vpk pack`. The installed app self-updates from these releases
+  # via UpdateService (Velopack GithubSource), which only reads UI releases (they are the ones carrying the
+  # RELEASES / .nupkg assets).
+  release-ui:
+    needs: build-test
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    permissions:
+      contents: write   # create the version tag/release
+    concurrency: release-ui
+    steps:
+      # Action versions verified against latest per the global rule (Node 24 runners).
+      - uses: actions/checkout@v7
+
+      - name: Read version from Directory.Build.props
+        id: version
+        run: |
+          v=$(grep -oE '<VersionPrefix>[^<]+</VersionPrefix>' Directory.Build.props \
+              | sed -E 's|</?VersionPrefix>||g' \
+              | tr -d '[:space:]')
+          if [[ -z "$v" ]]; then
+              echo "Could not read VersionPrefix from Directory.Build.props" >&2
+              exit 1
+          fi
+          echo "VERSION=$v"     >> "$GITHUB_OUTPUT"
+          echo "TAG=ui-v$v"     >> "$GITHUB_OUTPUT"
+          echo "UI version: $v"
+
+      - name: Check whether this release already exists
+        id: tag-check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          tag="${{ steps.version.outputs.TAG }}"
+          if gh release view "$tag" --json tagName >/dev/null 2>&1; then
+              echo "Release $tag already exists - nothing to do."
+              echo "SKIP=true"  >> "$GITHUB_OUTPUT"
+          else
+              echo "SKIP=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Only install the SDK if we are actually going to build/publish this version.
+      - uses: actions/setup-dotnet@v6
+        if: steps.tag-check.outputs.SKIP == 'false'
+        with:
+          global-json-file: global.json
+
+      - name: Publish (win-x64, self-contained)
+        if: steps.tag-check.outputs.SKIP == 'false'
+        run: |
+          dotnet publish Src/ServerCenter.Ui/ServerCenter.Ui.csproj \
+              --configuration Release \
+              --runtime win-x64 \
+              --self-contained true \
+              --output publish
+
+      - name: Install Velopack CLI
+        if: steps.tag-check.outputs.SKIP == 'false'
+        run: dotnet tool install -g vpk --version 1.2.161
+
+      - name: Pack with Velopack
+        if: steps.tag-check.outputs.SKIP == 'false'
+        run: |
+          vpk pack \
+              --packId ServerCenter \
+              --packVersion "${{ steps.version.outputs.VERSION }}" \
+              --packDir publish \
+              --mainExe ServerCenter.Ui.exe \
+              --packTitle "ServerCenter"
+
+      - name: Create GitHub Release
+        if: steps.tag-check.outputs.SKIP == 'false'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${{ steps.version.outputs.TAG }}" --target "$GITHUB_SHA" Releases/* \
+              --title "UI ${{ steps.version.outputs.VERSION }}" \
+              --notes "ServerCenter operator UI (Windows). Download and run the Setup exe; it self-updates from future releases."

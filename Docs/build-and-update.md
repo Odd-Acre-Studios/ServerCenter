@@ -84,26 +84,26 @@ agents update from it.
 
 ## 3. CI mapping
 
-| Workflow            | Trigger                     | Does                                                       | Publishes |
-| ------------------- | --------------------------- | --------------------------------------------------------- | --------- |
-| `ci.yml`            | push + PR to main           | restore / build / test the whole solution, matrix Linux+Windows | nothing (safe) |
-| `release-ui.yml`    | push to main, version-gated | publish win-x64, `vpk pack`, GitHub release assets        | UI Velopack release |
-| `release-agent.yml` | push to main, version-gated | multi-RID self-contained publish, attach bundles          | agent bundles |
-| `image-controller.yml` | push to main, version-gated | docker build + push                                    | GHCR image |
+One workflow, `ci.yml`, since 2027-01-01 (the publish tracks used to be workflows of their own, which
+didn't wait for the tests). Its jobs:
 
-`ci.yml` exists now (non-publishing, safe on a non-functional scaffold). Same version-gate
-idempotency as the other apps' `release.yml` will apply to the publish tracks.
+| Job                  | When                                            | Does                                                            | Publishes |
+| -------------------- | ----------------------------------------------- | --------------------------------------------------------------- | --------- |
+| `build-test`         | push + PR to main                               | restore / build / test the whole solution, matrix Linux+Windows | nothing |
+| `release-ui`         | on main after `build-test`, version-gated       | publish win-x64, `vpk pack`, GitHub release assets              | UI Velopack release |
+| `release-agent`      | on main after `build-test`, version-gated       | multi-RID self-contained publish, attach bundles                | agent bundles |
+| `release-controller` | on main after `build-test`, version-gated       | docker build + push                                             | GHCR image |
 
 Decision (2026-07-10): publishing was initially deferred until ~1.0.0. UPDATED same day - the
-AGENT track is enabled now (`release-agent.yml`), because deploying node zero (Phase 1.5) needs
-the agent installable from a GitHub release. The UI (`release-ui.yml`) and controller image
-(`image-controller.yml`) tracks remain deferred until they are worth shipping. Registry for the
+AGENT track is enabled now (`release-agent`), because deploying node zero (Phase 1.5) needs
+the agent installable from a GitHub release. The UI (`release-ui`) and controller image
+(`release-controller`) tracks followed later. Registry for the
 controller image is confirmed GHCR (`ghcr.io/matthewjenner/servercenter-controller`,
-GITHUB_TOKEN auth) when that track lands.
+GITHUB_TOKEN auth).
 
-`release-agent.yml` specifics: runs on ubuntu-latest (native linux-x64), version-gated and
-idempotent (tag `agent-v<version>`; namespaced so UI/image tracks can coexist), builds/tests
-only agent-relevant projects (not the Windows UI), packages linux-x64 + linux-arm64 tarballs
+`release-agent` specifics: runs on ubuntu-latest (native linux-x64), version-gated and
+idempotent (tag `agent-v<version>`; namespaced so UI/image tracks can coexist), builds
+only the agent (`build-test` has tested the whole solution), packages linux-x64 + linux-arm64 tarballs
 via `Scripts/publish-agent.sh`, and attaches them to the release. Actions pinned to verified
 latest (`actions/checkout@v7`, `actions/setup-dotnet@v5`). Tags are namespaced per track, so
 the product `VersionPrefix` still drives all of them but they release independently.

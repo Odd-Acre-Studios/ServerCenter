@@ -101,11 +101,11 @@ separate node identity is premature.
 
 ## Deployment / packaging status (IMPORTANT - not all three "release")
 
-- **Agent: RELEASED by CI.** `release-agent.yml` publishes a GitHub release `agent-v<version>` on push
+- **Agent: RELEASED by CI.** `ci.yml` (`release-agent`) publishes a GitHub release `agent-v<version>` on push
   (version-gated on `VersionPrefix`) with self-contained single-file tarballs (linux-x64 + arm64).
   Install on the host + guests: extract, `sudo ./install.sh` (see `Deploy/README.md`). No agent
   release exists yet; the next push after 2026-07-10 publishes `agent-v0.1.0`.
-- **Controller: PUBLISHED IMAGE (GHCR).** `release-controller.yml` builds `Deploy/controller/Dockerfile`
+- **Controller: PUBLISHED IMAGE (GHCR).** `ci.yml` (`release-controller`) builds `Deploy/controller/Dockerfile`
   and pushes `ghcr.io/matthewjenner/servercenter-controller:<version>` + `:latest` on push (version-gated
   on `VersionPrefix`, tag `controller-v<version>`). On the hypervisor, copy JUST
   `Deploy/controller/docker-compose.yml` + a `templates/` dir (NO source, NO SDK) and run
@@ -115,7 +115,7 @@ separate node identity is premature.
 - **UI: install the Velopack release** (`ui-v<version>` on GitHub Releases) on any Windows machine - it
   self-updates from later releases. Dev still runs from source (`Scripts/run.sh ui`); Velopack is a
   no-op in dev, so the update banner appears but Install is disabled (the app isn't "installed").
-  Release pipeline: `release-ui.yml` publishes a self-contained win-x64 build packed with `vpk pack`.
+  Release pipeline: `ci.yml` (`release-ui`) publishes a self-contained win-x64 build packed with `vpk pack`.
 
 **Turnkey node zero:** the agent tarball also bundles the controller compose, so on the hypervisor
 `sudo ./install.sh --with-controller` stands up the controller container (pulling the published
