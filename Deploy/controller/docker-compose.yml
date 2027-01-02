@@ -11,7 +11,7 @@
 # for which there is not yet an operator endpoint (Docs/linux-smoke-runbook.md "Known gaps").
 services:
   controller:
-    image: ghcr.io/matthewjenner/servercenter-controller:latest
+    image: ghcr.io/odd-acre-studios/servercenter-controller:latest
     # For LOCAL DEV from source instead of the published image, comment `image:` above and use:
     # build:
     #   context: ../..

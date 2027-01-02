@@ -71,7 +71,7 @@ value (~5 min), earmarked to become a controller-managed setting.
 
 Containerized on the hypervisor host with the libvirt socket mounted (brief 3.3). Its update
 is a new image: pull, recreate the container. CI builds the image and pushes it to a registry
-(proposed: GHCR, `ghcr.io/matthewjenner/servercenter-controller`, public repo). A controller
+(proposed: GHCR, `ghcr.io/odd-acre-studios/servercenter-controller`, public repo). A controller
 update briefly drops the control plane; agents' jobs outlive the connection and resync on
 reconnect (phase-0-contracts.md 2.3), and the UI expects to lose and reconnect - the same
 posture as the host-reboot case (brief 3.4). Recommend a controller-DB snapshot (backup
@@ -89,30 +89,38 @@ didn't wait for the tests). Its jobs:
 
 | Job                  | When                                            | Does                                                            | Publishes |
 | -------------------- | ----------------------------------------------- | --------------------------------------------------------------- | --------- |
+| `secrets`            | push + PR to main                               | look for secrets and personal details in every commit           | nothing |
 | `build-test`         | push + PR to main                               | restore / build / test the whole solution, matrix Linux+Windows | nothing |
 | `release-ui`         | on main after `build-test`, version-gated       | publish win-x64, `vpk pack`, GitHub release assets              | UI Velopack release |
 | `release-agent`      | on main after `build-test`, version-gated       | multi-RID self-contained publish, attach bundles                | agent bundles |
 | `release-controller` | on main after `build-test`, version-gated       | docker build + push                                             | GHCR image |
 
+The three releases also wait for `secrets`. Each asks GitHub whether its version is out (`Scripts/release-check.sh`)
+and stops with an error when there is no clear answer. One run per branch at a time: a started run is never stopped,
+and a waiting one is replaced by a newer one.
+
+The image was `ghcr.io/matthewjenner/servercenter-controller` up to 0.1.25. The new name first exists with the next
+release. Then: make it public on GitHub, and change the `image:` line in the compose file on the server once.
+
 Decision (2026-07-10): publishing was initially deferred until ~1.0.0. UPDATED same day - the
 AGENT track is enabled now (`release-agent`), because deploying node zero (Phase 1.5) needs
 the agent installable from a GitHub release. The UI (`release-ui`) and controller image
 (`release-controller`) tracks followed later. Registry for the
-controller image is confirmed GHCR (`ghcr.io/matthewjenner/servercenter-controller`,
+controller image is confirmed GHCR (`ghcr.io/odd-acre-studios/servercenter-controller`,
 GITHUB_TOKEN auth).
 
 `release-agent` specifics: runs on ubuntu-latest (native linux-x64), version-gated and
 idempotent (tag `agent-v<version>`; namespaced so UI/image tracks can coexist), builds
 only the agent (`build-test` has tested the whole solution), packages linux-x64 + linux-arm64 tarballs
 via `Scripts/publish-agent.sh`, and attaches them to the release. Actions pinned to verified
-latest (`actions/checkout@v7`, `actions/setup-dotnet@v5`). Tags are namespaced per track, so
+latest (`actions/checkout@v7`, `actions/setup-dotnet@v6`). Tags are namespaced per track, so
 the product `VersionPrefix` still drives all of them but they release independently.
 
 ## 4. GitHub Actions versions
 
 Per the global rule, action majors are verified against the live latest, not training data
 (the Node 24 runner change retired the `@v4` pins the other repos still use). Current pins:
-`actions/checkout@v7`, `actions/setup-dotnet@v5`, and for the controller image
+`actions/checkout@v7`, `actions/setup-dotnet@v6`, and for the controller image
 `docker/login-action@v4`, `docker/metadata-action@v6`, `docker/build-push-action@v7`.
 Re-verify on any workflow edit.
 

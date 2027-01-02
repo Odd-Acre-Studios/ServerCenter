@@ -6,7 +6,7 @@ Practical notes for building, running, and deploying ServerCenter. ASCII punctua
 
 ```bash
 dotnet build ServerCenter.slnx      # full build of all 15 projects
-dotnet test --solution ServerCenter.slnx   # 336 tests across 6 test projects (MTP runner, see global.json)
+dotnet test --solution ServerCenter.slnx   # 365 tests across 7 test projects (MTP runner, see global.json)
 ```
 
 `dotnet build ServerCenter.slnx` is the source of truth. It is a full MSBuild that runs every code
@@ -103,10 +103,10 @@ separate node identity is premature.
 
 - **Agent: RELEASED by CI.** `ci.yml` (`release-agent`) publishes a GitHub release `agent-v<version>` on push
   (version-gated on `VersionPrefix`) with self-contained single-file tarballs (linux-x64 + arm64).
-  Install on the host + guests: extract, `sudo ./install.sh` (see `Deploy/README.md`). No agent
-  release exists yet; the next push after 2026-07-10 publishes `agent-v0.1.0`.
+  Install on the host + guests: extract, `sudo ./install.sh` (see `Deploy/README.md`). Released up to
+  `agent-v0.1.25` (2026-12-06).
 - **Controller: PUBLISHED IMAGE (GHCR).** `ci.yml` (`release-controller`) builds `Deploy/controller/Dockerfile`
-  and pushes `ghcr.io/matthewjenner/servercenter-controller:<version>` + `:latest` on push (version-gated
+  and pushes `ghcr.io/odd-acre-studios/servercenter-controller:<version>` + `:latest` on push (version-gated
   on `VersionPrefix`, tag `controller-v<version>`). On the hypervisor, copy JUST
   `Deploy/controller/docker-compose.yml` + a `templates/` dir (NO source, NO SDK) and run
   `docker compose pull && docker compose up -d`. First time, set the GHCR package visibility to public

@@ -2,10 +2,11 @@ name: CI
 
 # Build and test the whole solution on every push and PR to main.
 #
-# Then, on main, if the tests passed on both systems: the three releases (see Docs/build-and-update.md), each only if
-# the current VersionPrefix has none yet. So: bump the version with Scripts/bump-version.sh -> commit -> push ->
-# release. A commit without a bump is tested and releases nothing. Each track has its own tag (agent-v, controller-v,
-# ui-v), so one that failed can be run again without the others. The tag goes on the commit that was tested.
+# Then, on main, if the tests passed on both systems and no secret was found: the three releases (see
+# Docs/build-and-update.md), each only if the current VersionPrefix has none yet. So: bump the version with
+# Scripts/bump-version.sh -> commit -> push -> release. A commit without a bump is tested and releases nothing. Each
+# track has its own tag (agent-v, controller-v, ui-v), so one that failed can be run again without the others. The tag
+# goes on the commit that was tested.
 #
 # Matrix covers Linux and Windows because ServerCenter is cross-platform by design: the
 # controller and Ubuntu agent run on Linux, the Windows agent and the operator UI on Windows.
@@ -17,6 +18,12 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# One run per branch at a time. A run that has started is never stopped, so a release is never cut off halfway. Only the
+# newest run waits; an older one that was still waiting is dropped, and the newest has its commits too.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
 
@@ -25,6 +32,24 @@ defaults:
     shell: bash
 
 jobs:
+  # Secrets and personal details in any commit ever made. The same rules stop a commit here (Scripts/setup.sh turns that on).
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # every commit
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Get gitleaks
+        run: ./Scripts/setup.sh
+
+      - name: Look for secrets
+        run: ./Scripts/check-repo.sh
+
   build-test:
     strategy:
       fail-fast: false
@@ -51,7 +76,7 @@ jobs:
 
   # The self-contained Linux agent. Native linux-x64 build; the same package installs on the host and every guest.
   release-agent:
-    needs: build-test
+    needs: [secrets, build-test]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
@@ -75,24 +100,16 @@ jobs:
           echo "TAG=agent-v$v"     >> "$GITHUB_OUTPUT"
           echo "Agent version: $v"
 
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
       - name: Check whether this release already exists
         id: tag-check
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          tag="${{ steps.version.outputs.TAG }}"
-          if gh release view "$tag" --json tagName >/dev/null 2>&1; then
-              echo "Release $tag already exists - nothing to do."
-              echo "SKIP=true"  >> "$GITHUB_OUTPUT"
-          else
-              echo "SKIP=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      # Only install the SDK if we are actually going to build/publish this version.
-      - uses: actions/setup-dotnet@v6
-        if: steps.tag-check.outputs.SKIP == 'false'
-        with:
-          global-json-file: global.json
+          TAG: ${{ steps.version.outputs.TAG }}
+        run: ./Scripts/release-check.sh "$TAG"
 
       - name: Package agent (linux-x64)
         if: steps.tag-check.outputs.SKIP == 'false'
@@ -116,7 +133,7 @@ jobs:
   # The controller's container image, on GHCR. The HYPERVISOR pulls it (docker compose pull); it never needs the source
   # tree or the .NET SDK.
   release-controller:
-    needs: build-test
+    needs: [secrets, build-test]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
@@ -124,7 +141,7 @@ jobs:
       packages: write   # push to GHCR
     concurrency: release-controller
     env:
-      IMAGE: ghcr.io/${{ github.repository_owner }}/servercenter-controller
+      IMAGE: ghcr.io/odd-acre-studios/servercenter-controller   # an image name must be lower case; the owner's isn't
     steps:
       # Action versions verified against latest per the global rule (Node 24 runners).
       - uses: actions/checkout@v7
@@ -142,18 +159,16 @@ jobs:
           echo "TAG=controller-v$v"  >> "$GITHUB_OUTPUT"
           echo "Controller version: $v"
 
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
       - name: Check whether this release already exists
         id: tag-check
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          tag="${{ steps.version.outputs.TAG }}"
-          if gh release view "$tag" --json tagName >/dev/null 2>&1; then
-              echo "Release $tag already exists - nothing to do."
-              echo "SKIP=true"  >> "$GITHUB_OUTPUT"
-          else
-              echo "SKIP=false" >> "$GITHUB_OUTPUT"
-          fi
+          TAG: ${{ steps.version.outputs.TAG }}
+        run: ./Scripts/release-check.sh "$TAG"
 
       - name: Log in to GHCR
         if: steps.tag-check.outputs.SKIP == 'false'
@@ -197,7 +212,7 @@ jobs:
   # via UpdateService (Velopack GithubSource), which only reads UI releases (they are the ones carrying the
   # RELEASES / .nupkg assets).
   release-ui:
-    needs: build-test
+    needs: [secrets, build-test]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: windows-latest
     permissions:
@@ -221,24 +236,16 @@ jobs:
           echo "TAG=ui-v$v"     >> "$GITHUB_OUTPUT"
           echo "UI version: $v"
 
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
       - name: Check whether this release already exists
         id: tag-check
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          tag="${{ steps.version.outputs.TAG }}"
-          if gh release view "$tag" --json tagName >/dev/null 2>&1; then
-              echo "Release $tag already exists - nothing to do."
-              echo "SKIP=true"  >> "$GITHUB_OUTPUT"
-          else
-              echo "SKIP=false" >> "$GITHUB_OUTPUT"
-          fi
-
-      # Only install the SDK if we are actually going to build/publish this version.
-      - uses: actions/setup-dotnet@v6
-        if: steps.tag-check.outputs.SKIP == 'false'
-        with:
-          global-json-file: global.json
+          TAG: ${{ steps.version.outputs.TAG }}
+        run: ./Scripts/release-check.sh "$TAG"
 
       - name: Publish (win-x64, self-contained)
         if: steps.tag-check.outputs.SKIP == 'false'
