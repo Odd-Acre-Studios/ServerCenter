@@ -6,7 +6,7 @@ Written 2027-01-01 from the code at `4819e6f`, version 0.1.25. Nobody connected 
 
 - **No mark:** read in the code of this repo.
 - **(docs)**: only this repo's own notes say so, mostly `workplan.md` from July 2026.
-- **(guess)**: neither. Every guess comes back as a question at the end.
+- **(guess)**: neither. Matt's answers are at the end.
 
 The code says what the app *can* do. What is installed and used at home is only known from the notes, or not at all.
 
@@ -18,7 +18,7 @@ The code says what the app *can* do. What is installed and used at home is only 
 - It updates itself everywhere, every 5 minutes, without asking.
 - **It does nothing on a schedule for the servers.** Every update, restart or VM action starts with a click or a call to its API.
 - **It backs up nothing.** Its own database has no backup either.
-- So if it stopped today, the virtual machines, Plex and the games would keep running. Matt would lose the overview and the buttons. That is as far as the code shows; question 7 is about anything outside it.
+- So if it stopped today, the virtual machines, Plex and the games would keep running. Matt would lose the overview and the buttons. That is as far as the code shows, and Matt says nothing else calls it (2027-01-02).
 
 ## What runs where
 
@@ -146,9 +146,9 @@ The replacement shouldn't promise these as "already there".
 
 ## Taking over, in order
 
-1. Answer the questions below; they decide how much has to be rebuilt.
-2. Copy the database, the templates and the `agent.env` files.
-3. Build the replacement for what is really used. The overview, service restart, the `apt` and `plex` updates, and start/stop of machines are the likely core (guess).
+1. Read Matt's answers below; they decide what is rebuilt.
+2. Copy the `agent.env` files. The database only as a safety copy: nothing in it has to move, and there are no templates.
+3. Build the replacement for what Matt uses: the overview, service restart, the `apt` and `plex` updates, and start/stop/restart of machines. No game servers.
 4. Run both side by side on one computer. They don't get in each other's way if the replacement uses other names, folders and ports. Never let both update the same computer at the same time: `apt` locks.
 5. Move the computers over one at a time. On each: turn off `servercenter-agent-update.timer` first, then `servercenter-agent`.
 6. Last, on the hypervisor: turn off `servercenter-controller-update.timer`, then stop the container. Keep the `controller-data` volume until the replacement has proven itself. `docker compose down -v` deletes it.
@@ -176,14 +176,26 @@ The replacement shouldn't promise these as "already there".
 - Not released. The version is still 0.1.25, which is already out, so a push publishes nothing.
 - Open items are in `workplan.md` under "Open items". Matt decided: no new features here, and no move to the app template.
 
-## Questions for Matt
+## Matt's answers (2027-01-02)
 
-1. Which computers are still in the rack, and are all of them in the app? The notes say the hypervisor, plex, satisfactory, web and torrent.
-2. Which buttons do you really use: the overview, service restart, `apt`, Plex, start/stop of machines?
-3. Did you ever set up a game server with it? If so, which, and is Satisfactory run by it or only shown?
-4. Did you make or change any update policies, games or recipes, or put files in `templates/`?
-5. Is it running without certificates, on port 5080?
-6. Are Ubuntu's own automatic updates still on? The notes said this app turned them off; the code never does.
-7. Does anything else call it: a script, a dashboard, Home Assistant?
-8. Is there any copy of its database, and do you want the job history in the new app?
-9. Is `192.168.1.10`, the example in the Settings tab, a real address of yours? It is in this public repo's history. I took it for an example and let the new secret check allow it.
+These go before anything above that says otherwise.
+
+1. **Computers:** the hypervisor and 4 virtual machines, and all of them are in the app.
+2. **Buttons:** Matt uses all of them: the overview, service restart, updates, Plex, and start/stop/restart of machines. Updating Plex and running updates is what
+   Matt does most, so those come first.
+3. **Game servers: leave them all out of the remake.** Matt never set one up with this app, because that part never worked well; a script was easier. That
+   drops the Servers tab, recipes, game definitions, config files and templates. Other things may be added later.
+4. **Own policies, games, recipes, templates:** none. The built-in `apt` and `plex` policies are enough to start with.
+5. **Certificates:** Matt doesn't believe there are any. Not checked on the server.
+6. **Ubuntu's own automatic updates:** Matt believes they are still on. Not checked. So the remake has to cope with `apt` being locked by them.
+7. **Anything else that calls it:** nothing.
+8. **Database:** Matt doesn't remember which one it uses (SQLite, one file), so assume there is no copy.
+9. **The example address in the Settings tab:** not real. Nothing private is in the history because of it.
+
+**Later, not in the first version:** updating Matt's Mac server, the one for gen AI and game tuning. Don't build it now, but don't assume that every computer
+is Ubuntu or a virtual machine.
+
+**What follows from this (Claude's reading, not Matt's words):**
+- No data has to move. Nothing in the database was made by hand, and the computers register themselves. The job history starts empty.
+- The `steamcmd` update goes too, because it only served game servers.
+- Today anybody on the home network can run things as root through this app, because it has no login. The remake needs one from its first version.

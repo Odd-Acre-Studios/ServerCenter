@@ -11,7 +11,7 @@ Decisions Log / Known Edges before starting the next phase (house rule:
 
 Matt plans to remake this app, named ServerCentr. Until then it keeps running as it is: no new features, no move to the app
 template, and not the shared app standard, the license or anything else of that kind. What it does today and what the remake
-has to take over: `HANDOFF.md`, with questions for Matt at its end.
+has to take over: `HANDOFF.md`, with Matt's answers at its end.
 
 **For Matt**
 - [ ] After the next release: make the new image `ghcr.io/odd-acre-studios/servercenter-controller` public on GitHub, and change
