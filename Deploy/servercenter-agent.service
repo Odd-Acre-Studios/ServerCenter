@@ -1,6 +1,6 @@
 [Unit]
 Description=ServerCenter Agent
-Documentation=https://github.com/matthewjenner/ServerCenter
+Documentation=https://github.com/Odd-Acre-Studios/ServerCenter
 After=network-online.target
 Wants=network-online.target
 

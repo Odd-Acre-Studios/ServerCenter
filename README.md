@@ -59,7 +59,7 @@ from the GitHub release + the public controller image):
 
 ```bash
 # On the hypervisor (node zero): stand up the controller AND install the host agent in one command.
-curl -L -O https://github.com/matthewjenner/ServerCenter/releases/download/agent-v0.1.25/servercenter-agent-0.1.25-linux-x64.tar.gz
+curl -L -O https://github.com/Odd-Acre-Studios/ServerCenter/releases/download/agent-v0.1.25/servercenter-agent-0.1.25-linux-x64.tar.gz
 mkdir agent && tar -xzf servercenter-agent-0.1.25-linux-x64.tar.gz -C agent && cd agent
 sudo ./install.sh --with-controller
 ```
@@ -68,7 +68,7 @@ Then install the agent on each guest with plain `sudo ./install.sh`. Full instru
 the mTLS variant, are in **[Deploy/README.md](Deploy/README.md)**.
 
 **Operator UI (Windows):** download and run the Setup from the latest `ui-v*`
-[release](https://github.com/matthewjenner/ServerCenter/releases); it self-updates from future
+[release](https://github.com/Odd-Acre-Studios/ServerCenter/releases); it self-updates from future
 releases (Velopack). Point it at your controller in the Settings tab.
 
 **Build and run from source** (developers): see **[Docs/dev-environment.md](Docs/dev-environment.md)**.

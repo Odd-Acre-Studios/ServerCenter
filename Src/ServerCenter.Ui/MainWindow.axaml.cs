@@ -173,7 +173,7 @@ public partial class MainWindow : Window
     {
         if (Launcher is not null)
         {
-            await Launcher.LaunchUriAsync(new Uri("https://github.com/matthewjenner/ServerCenter"));
+            await Launcher.LaunchUriAsync(new Uri("https://github.com/Odd-Acre-Studios/ServerCenter"));
         }
     }
 
@@ -197,7 +197,7 @@ public partial class MainWindow : Window
         "About ServerCenter",
         $"ServerCenter {AppVersion.Current}\n\n" +
         "A self-hosted control plane for a home virtualization rack.\n" +
-        "https://github.com/matthewjenner/ServerCenter");
+        "https://github.com/Odd-Acre-Studios/ServerCenter");
 
     // A minimal modal info dialog (About / update result), built in code to avoid a second XAML file.
     private Task ShowInfoAsync(string title, string message)

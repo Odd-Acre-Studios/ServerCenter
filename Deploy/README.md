@@ -10,7 +10,7 @@ address - it configures and starts the service for you (nothing copied from a wo
 hand-editing):
 
 ```
-curl -L -O https://github.com/matthewjenner/ServerCenter/releases/download/agent-v<version>/servercenter-agent-<version>-linux-x64.tar.gz
+curl -L -O https://github.com/Odd-Acre-Studios/ServerCenter/releases/download/agent-v<version>/servercenter-agent-<version>-linux-x64.tar.gz
 mkdir agent && tar -xzf servercenter-agent-<version>-linux-x64.tar.gz -C agent && cd agent
 sudo ./install.sh --controller 10.0.0.2          # bare host/IP -> http://10.0.0.2:5080
 ```
@@ -34,7 +34,7 @@ stands up the controller container from the bundled compose (pulling the publish
 wires this host's agent to it and starts - no files copied, no manual env edit:
 
 ```
-curl -L -O https://github.com/matthewjenner/ServerCenter/releases/download/agent-v<version>/servercenter-agent-<version>-linux-x64.tar.gz
+curl -L -O https://github.com/Odd-Acre-Studios/ServerCenter/releases/download/agent-v<version>/servercenter-agent-<version>-linux-x64.tar.gz
 mkdir agent && tar -xzf servercenter-agent-<version>-linux-x64.tar.gz -C agent && cd agent
 sudo ./install.sh --with-controller
 ```

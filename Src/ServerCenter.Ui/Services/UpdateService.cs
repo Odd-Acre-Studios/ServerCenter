@@ -13,7 +13,7 @@ namespace ServerCenter.Ui.Services;
 // stays disabled. The installed app (from the ui-v* Velopack release) is the one that self-updates.
 public sealed class UpdateService : IDisposable
 {
-    private const string GitHubRepoUrl = "https://github.com/matthewjenner/ServerCenter";
+    private const string GitHubRepoUrl = "https://github.com/Odd-Acre-Studios/ServerCenter";
     private static readonly TimeSpan StartupDelay = TimeSpan.FromSeconds(5);
 
     // DEV cadence: 5 minutes, so a freshly published ui-v* release is picked up quickly while
