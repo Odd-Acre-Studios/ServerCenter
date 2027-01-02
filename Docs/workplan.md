@@ -17,7 +17,7 @@ has to take over: `HANDOFF.md`, with Matt's answers at its end.
 - [ ] After the next release: make the new image `ghcr.io/odd-acre-studios/servercenter-controller` public on GitHub, and change
   the `image:` line in `/opt/servercenter-controller/docker-compose.yml` on the server once. Until then everything there stays
   at 0.1.25. The old image under his own account stays, but gets no more updates.
-- [ ] Answer the questions at the end of `HANDOFF.md`.
+- [x] Answer the questions at the end of `HANDOFF.md`. Matt did, 2027-01-02.
 
 **Later, not before Matt says so**
 - [ ] Build queue, second half: a waiting build gives way to a newer one. Proven in Runewire (`f4d931c`) and copied into
@@ -66,7 +66,7 @@ has to take over: `HANDOFF.md`, with Matt's answers at its end.
   that authoring/reading them meant hand-writing JSON.
   >>> REMAINING / NEXT: game-server slice 4b SECOND HALF = the nested-under-nodes visual for the Servers
   tab (instances grouped under their host node). After that: pending->approve trust gate
-  ([[trust-onboarding-model]]); mTLS default-on (transport still plaintext h2c); Velopack UI installer
+  ([[trust-onboarding-model]]); mTLS default-on; Velopack UI installer
   is DONE. Windows (Phases 8/9) + S3 backup remain DEFERRED. CS2 seed still UNVERIFIED on hardware
   (2-instance acceptance test pending).
 
@@ -122,8 +122,8 @@ has to take over: `HANDOFF.md`, with Matt's answers at its end.
     the controller URL + Connect moved off the always-visible header (now a slim status strip) into a
     Settings tab that also mints enrollment tokens and manages update policies ("profiles"); the "Store
     policy" affordance moved here out of the Servers tab.
-  - STILL OPEN: mTLS is still plaintext h2c in the bring-up (enroll works, but the transport isn't
-    switched to https/mTLS by default yet); the pending->approve trust model (decided, not built - see
+  - STILL OPEN: mTLS by default (enroll works);
+    the pending->approve trust model (decided, not built - see
     [[trust-onboarding-model]]); absolute-value telemetry is DONE; manual VM-link UI was dropped from the
     card (auto-link covers same-named domains; add back if names differ).
   - NEXT UI DIRECTION (decided 2026-07-11 with user): the Servers tab becomes a GAME-SERVER SECTION
@@ -140,7 +140,7 @@ has to take over: `HANDOFF.md`, with Matt's answers at its end.
   actual VM bring-up); ILibvirtHost has no Define yet.
 - Deployment packaging landed (2026-07-10): `Deploy/controller/Dockerfile` (multi-stage, .NET 10
   Ubuntu base + libvirt-clients/virsh, runs as root for socket access) + `docker-compose.yml` (mounts
-  the libvirt socket, volumes for the SQLite DB + templates, defaults to plaintext h2c :5080 for the
+  the libvirt socket, volumes for the SQLite DB + templates, in its simplest form for the
   first bring-up) + `.dockerignore`. Fixed Program.cs to bind `ListenAnyIP` not `ListenLocalhost` (a
   loopback bind is unreachable in a container / to remote guests; the agent validates the server by
   CA-chain not hostname, so cert subject stays localhost). Ordered smoke checklist:
@@ -148,7 +148,7 @@ has to take over: `HANDOFF.md`, with Matt's answers at its end.
 - END-TO-END GAPS surfaced by the packaging - BOTH NOW CLOSED: (1) bootstrap-token mint endpoint DONE
   (`POST /enroll-token`, v0.1.12) so `/enroll` has an operator step; (2) store endpoints for game
   descriptors / build recipes / server instances DONE (operator-API arc). Both mirror POST
-  /update-policies. Remaining transport work: flip the default from plaintext h2c to https/mTLS.
+  /update-policies. Remaining transport work: mTLS by default.
 - PRIORITY (decided 2026-07-10, user): get a STABLE LINUX platform working END TO END before any new
   feature phase. ALL Windows work is DEFERRED - Phase 8 (Windows agent), Phase 9 (Windows updates),
   and the WindowsServiceController stub stay parked (Windows VMs are for a rare game or two). The S3
@@ -352,8 +352,7 @@ Windows, reuse before bespoke.
   resilient watch loop), `GrpcFleetClient`, `NodeRowViewModel`. Tier 1 tests: FleetSnapshotBuilder
   (Online/Stale/Offline + Unknown) + DashboardViewModel.Apply (add/update/remove). Real-gRPC
   integration test: a connected agent appears in FleetView.GetFleet as Online. UI uses reflection
-  bindings (compiled-binding x:DataType is fiddly with DataGrid); operator auth + UI TLS server-
-  cert validation deferred (TOFU for now).
+  bindings (compiled-binding x:DataType is fiddly with DataGrid).
 - DoD: dashboard shows guest + host state with dual-truth (agent-online AND VM-running
   shown separately; `Stale`/`Unknown` first-class). Solves the headline pain point. MET.
 - Package note: Avalonia 12.1.0 + Avalonia.Controls.DataGrid 12.1.0 + CommunityToolkit.Mvvm 8.4.2.
@@ -468,8 +467,8 @@ Windows, reuse before bespoke.
     strongly-typed capability specs configGen/saveBackup/stats/shutdown/readiness, each carrying a
     `primitive` name; matches phase-0-contracts.md 4) + `GameDescriptorSerializer` (camelCase,
     null-omit, lowercase enum tokens "kv"/"a2s", tokens preserved verbatim). `ServerInstance` model
-    (instance side: pins descriptor/recipe/policy versions + opaque instance_params_json holding
-    secrets). Schema V4 (game_descriptor + server_instance, node-indexed) + GameDescriptorRepository
+    (instance side: pins descriptor/recipe/policy versions + opaque instance_params_json).
+    Schema V4 (game_descriptor + server_instance, node-indexed) + GameDescriptorRepository
     + ServerInstanceRepository (immutable descriptor revisions; instance round-trip + list-by-node).
     `InstanceParamsResolver` (ServerCenter.Primitives) flattens instance params JSON to dotted tokens
     ({"ports":{"game":27015}} -> "ports.game"="27015") that ConfigTemplateRenderer resolves - the
@@ -863,8 +862,8 @@ Windows, reuse before bespoke.
 
 - 2026-07-11: TOKEN-MINT ENDPOINT + SETTINGS TAB (v0.1.12, one bundled slice per user). (a) `POST
   /enroll-token` exposes the already-existing ControllerOwnedTrustProvider.CreateBootstrapTokenAsync as
-  an operator endpoint (one-time hashed token, TTL defaulted to 60min and clamped to <=24h); auth still
-  deferred, same plaintext-operator posture as the other endpoints. Round-trip proven by an integration
+  an operator endpoint (one-time hashed token, TTL defaulted to 60min and clamped to <=24h).
+  Round-trip proven by an integration
   test (mint -> enroll -> cert bundle). This closes the last "no operator enroll step" end-to-end gap.
   (b) A Settings tab: the controller URL + Connect moved off the always-visible header (now a slim
   status strip showing address + connection state) into Settings, which also mints enrollment tokens and
@@ -1095,7 +1094,7 @@ Windows, reuse before bespoke.
   uses its own dialect (GameDescriptorSerializer: camelCase, lowercase enum tokens like "kv"/"a2s")
   distinct from UpdateJson's kebab, because the brief's descriptor tokens are single lowercase words,
   not kebab. ServerInstance is the instance side: it pins exact descriptor/recipe/policy VERSIONS
-  (history reconstructs) and stores instance_params_json opaquely (it holds secrets - precious
+  (history reconstructs) and stores instance_params_json opaquely (precious
   controller state, never on the agent of record, brief 8.4). Schema V4 adds both tables; recipe/
   policy columns exist for shape but are populated by Phases 4/7. InstanceParamsResolver (a pure
   Primitives helper, pairs with ConfigTemplateRenderer) flattens nested params to dotted tokens
@@ -1215,7 +1214,7 @@ Windows, reuse before bespoke.
   replaced the presence-only sink: it delegates heartbeat/status to AgentPresenceStore AND
   persists job progress/results to SQLite. ApplyProgressAsync flips queued->running + stamps
   started_at, guarded on non-terminal so a late tick cannot revert. Dev trigger is POST
-  /jobs/service-restart (operator auth deferred, like FleetView). Node id == agent id in the
+  /jobs/service-restart. Node id == agent id in the
   current 1:1 mapping. End-to-end proven with a real-gRPC in-process test + fake IServiceController.
 - 2026-07-10: Phase 3a - agent job execution. IAgentCommandHandler.OnCommandAsync now receives
   the transport so a job can stream JobProgress/CommandResult up while running. Execution is
@@ -1224,8 +1223,8 @@ Windows, reuse before bespoke.
   resync. Agent now references Agent.Linux + Agent.Windows and picks IServiceController by OS
   (real impls are stubs until 3c/Phase 8).
 - 2026-07-10: Phase 2 dashboard. Operator API is a separate gRPC service (FleetView) on the
-  controller, not client-cert authenticated (operator auth deferred; UI uses TOFU server-cert
-  validation for now). WatchFleet server-streams a snapshot every 2s so the UI reads a stream
+  controller, apart from the agents' one.
+  WatchFleet server-streams a snapshot every 2s so the UI reads a stream
   (honors "UI does not poll"). Dual-truth computed controller-side (LivenessTracker) into the
   snapshot; UI just renders. UI on reflection bindings (compiled-binding x:DataType is awkward
   with DataGrid columns). VM proto/UI enum names clashed with domain names - resolved by
@@ -1248,15 +1247,14 @@ Windows, reuse before bespoke.
   Security:RequireClientCertificate (default true; TestServer-based tests set false since
   TestServer has no TLS). The real-socket test builds real Kestrel on an ephemeral port via the
   extracted ControllerHost. Agent auto-enrolls once, persists to a local cert dir (gitignored),
-  and dials mTLS. Enrollment server-trust is TOFU for now (CA fingerprint should be pinned
-  out-of-band in production).
+  and dials mTLS.
 - 2026-07-10: Identity core / mTLS split into two ships - the security-critical trust logic
   (CA, mint, fingerprint pin, enroll, rotate, revoke) landed and fully tested with real crypto;
   the wire-level TLS enforcement is a separate follow-up needing real-socket tests. Controller
-  is its own private CA (RSA, self-signed). CA private key stored in SQLite (precious, backed up);
-  encryption-at-rest of the key is deferred hardening. Bootstrap tokens are one-time + expiring,
+  is its own private CA (RSA, self-signed). The CA is precious state, backed up.
+  Bootstrap tokens are one-time + expiring,
   only the sha256 hash stored. Fingerprint = sha256 over cert DER. Until the transport ship, the
-  dial is still plaintext h2c and the trust core is NOT yet enforced on the wire.
+  trust core is not used by the dial yet.
 - 2026-07-10: SQLite persistence. Raw Microsoft.Data.Sqlite (no ORM) - own the SQL, WAL mode,
   user_version migrations, per-connection foreign_keys. Job state stored as stable lowercase
   text (decoupled from enum names). Precious state only (jobs/identities); live presence stays

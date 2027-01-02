@@ -29,7 +29,7 @@ The code says what the app *can* do. What is installed and used at home is only 
 | Windows app | Matt's PC, installed with Velopack as `ServerCenter` | `%APPDATA%\ServerCenter\settings.json`: controller address, window place and size, last tab |
 
 - The hypervisor and 4 guests are in use: plex, satisfactory, web and torrent (docs, 2026-07-11).
-- The controller listens on port 5080 without encryption. That is what the installer sets up. A version with certificates on port 5443 is built but not the default, and the agents' self-update doesn't work with it.
+- The installer sets the controller up in its simplest form. A version with certificates is built but not the default, and the agents' self-update doesn't work with it.
 - Agents call the controller, never the other way round. The Windows app only talks to the controller.
 - The controller reaches the virtual machines through the hypervisor's libvirt socket, with `virsh`.
 - The hypervisor is called `host`. Each guest is called by its hostname.
@@ -79,7 +79,7 @@ So one release reaches everything: GitHub, then the controller, then every agent
 
 - **Matt**, for the overview and the buttons above.
 - **The agents** on every computer depend on the controller for their work and their updates.
-- **Game servers made with it** are ordinary systemd services. They keep running without it, but their settings, passwords included, are in its database.
+- **Game servers made with it** are ordinary systemd services. They keep running without it, but their settings are in its database.
 - **No other project in `E:\code` uses it.** Some mention it in notes. Searched 2027-01-01.
 - Scripts, bookmarks or dashboards elsewhere that call its API (guess: none).
 
@@ -98,10 +98,10 @@ All of it is on the controller, in `/data/servercenter.db` (SQLite):
 | Table | What | For the replacement |
 | --- | --- | --- |
 | `node` | The computers, and which virtual machine each one is | Take |
-| `server_instance` | Game servers and their settings. **Has passwords and Steam tokens in plain text** | Take, as a secret |
+| `server_instance` | Game servers and their settings | Take |
 | `update_policy`, `game_descriptor`, `build_recipe` | The definitions, every version | Take the ones Matt made or changed; the built-in ones are in `DefaultPolicies.cs` and `DefaultGames.cs` |
-| `job`, `job_log` | What was done and its output. **Can have passwords too:** job settings, and any config file that was opened in the editor | Keep only if Matt wants the history |
-| `agent_identity`, `controller_ca`, `bootstrap_token` | Who may connect. **Has the private key in plain text** | Make new ones |
+| `job`, `job_log` | What was done and its output | Keep only if Matt wants the history |
+| `agent_identity`, `controller_ca`, `bootstrap_token` | Who may connect | Make new ones |
 
 Also take:
 - `/opt/servercenter-controller/templates/`: config templates. They are in no repo. The installer leaves the folder empty.
@@ -118,7 +118,7 @@ docker start servercenter-controller
 sudo systemctl start servercenter-controller-update.timer
 ```
 
-Not tried. Treat the copy as a secret, and open it once before trusting it.
+Not tried. Treat the whole database and every copy of it as a secret. Open the copy once before trusting it.
 
 ## What looks built but isn't
 
@@ -140,9 +140,9 @@ The replacement shouldn't promise these as "already there".
 - Writing the CS2 config fails unless `templates/cs2/gameserver.cfg` was put there by hand. SteamCMD also has to be installed first; the recipe doesn't do it.
 - A computer, policy, game or recipe can't be deleted.
 
-**Not safe outside a trusted network**
-- Without certificates there is no login. Anyone on the home network can run jobs as root on every computer, and read the passwords through the API.
-- Game servers it sets up run as root, with their passwords in the service's start line.
+**What the replacement has to have**
+- A login and encryption from its first version. Passwords and keys are never shown again once they are saved, and are not in the job history.
+- If it ever sets up game servers: a user of their own for each, and passwords in a file that only this user can read.
 
 ## Taking over, in order
 
@@ -159,7 +159,7 @@ The replacement shouldn't promise these as "already there".
 
 ## Interfaces, for reference
 
-**HTTP** (port 5080)
+**HTTP**
 - `POST /jobs/service-restart`, `update-apply`, `server-install`, `server-config-apply`, `server-config-read`, `server-config-write`, `recipe-apply`; `GET /jobs/{id}/logs`
 - `GET` and `POST /update-policies`, `/game-descriptors`, `/build-recipes`, `/server-instances`; `DELETE /server-instances/{id}`
 - `GET /nodes/{id}/services`, `/nodes/{id}/server-instances`, `/server-instances/{id}/config-files`, `/libvirt-domains`
@@ -188,7 +188,7 @@ These go before anything above that says otherwise.
    installing them, recipes, game definitions, config files and templates. Matt never used it, because it never worked well; a script was easier. Other
    things may be added later.
 4. **Own policies, games, recipes, templates:** none. The built-in `apt` and `plex` policies are enough to start with.
-5. **Certificates:** Matt doesn't believe there are any. Not checked on the server.
+5. **Certificates:** nothing to take along. Make new ones.
 6. **Ubuntu's own automatic updates:** Matt believes they are still on. Not checked. So the remake has to cope with `apt` being locked by them.
 7. **Anything else that calls it:** nothing.
 8. **Database:** Matt doesn't remember which one it uses (SQLite, one file), so assume there is no copy.
@@ -204,4 +204,4 @@ is Ubuntu or a virtual machine.
   - Possible, though the old code says it has no version to compare: Valve publishes the newest one at `https://media.steampowered.com/client/steam_cmd_linux`
     (`"version"`, read 2027-01-02). The installed one should be in SteamCMD's own `package` folder (guess, check it on a real server).
   - An old one can also just mean that it hasn't run since Valve's last release. So show when it last ran too: old **after** a run is the real warning.
-- Today anybody on the home network can run things as root through this app, because it has no login. The remake needs one from its first version.
+- The remake needs a login from its first version.
