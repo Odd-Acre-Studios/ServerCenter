@@ -7,16 +7,44 @@ Decisions Log / Known Edges before starting the next phase (house rule:
 
 ---
 
-## Open bugs
+## Open items
 
-- [ ] **The release check takes any error for "not released yet"** (found 2027-01-01). In `.github/workflows/ci.yml`, the step that runs
-  `gh release view` hides its output and treats every failure as "no such release". If GitHub can't be reached for a moment, the job builds
-  a version that is already out. Carry on only when the error is "release not found"; for any other error, print it and stop. Keep the
-  step's other rules, and check the file with actionlint.
+Matt plans to remake this app, named ServerCentr. Until then it keeps running as it is: no new features, no move to the app
+template, and not the shared app standard, the license or anything else of that kind. What it does today and what the remake
+has to take over: `HANDOFF.md`, with questions for Matt at its end.
+
+**For Matt**
+- [ ] After the next release: make the new image `ghcr.io/odd-acre-studios/servercenter-controller` public on GitHub, and change
+  the `image:` line in `/opt/servercenter-controller/docker-compose.yml` on the server once. Until then everything there stays
+  at 0.1.25. The old image under his own account stays, but gets no more updates.
+- [ ] Answer the questions at the end of `HANDOFF.md`.
+
+**Later, not before Matt says so**
+- [ ] Build queue, second half: a waiting build gives way to a newer one. Proven in Runewire (`f4d931c`) and copied into
+  `avalonia-template`; it comes with the template.
+- [ ] **A second launch can close the open app before it saves.** With an update downloaded and waiting, Velopack installs it at
+  the next launch and first ends every running copy. Read in Velopack 1.2.161's source on 2027-01-01, not reproduced.
+  `Src/ServerCenter.Ui/Program.cs` calls `VelopackApp.Build()` without `.SetAutoApplyOnStartup(false)`. Copy that line from
+  `avalonia-template`, `Src/TemplateApp.App/Program.cs` (`644f977`). **Not on its own:** nothing here installs an update when the
+  app quits, so that has to come with it, or updates only install when the user asks. Look at "Restart and install" too:
+  `ApplyUpdatesAndRestart` ends the app on the spot. Make sure everything is saved first, or do it the template's way
+  (`VelopackUpdater.cs`).
+- [ ] Found in the code while writing `HANDOFF.md`, none of it reproduced: jobs for an offline computer are never sent, a
+  dropped connection leaves a job "running", and the rest under "What looks built but isn't" there.
+
+**Done 2027-01-01, not released**
+- [x] Repo address and image name changed to Odd-Acre-Studios, which image names need in lower case.
+- [x] One CI run per branch at a time; a started run is never stopped.
+- [x] Secrets are looked for before each commit (`Scripts/setup.sh` turns it on) and in CI, over every commit.
+
+- [x] **The release check took any error for "not released yet"** (found 2027-01-01). If GitHub couldn't be
+  reached for a moment, CI built a version that was already out. Now `Scripts/release-check.sh` carries on only when GitHub shows the repo
+  and says the release isn't there. Anything else stops with the error.
 
 ## Current State
 
-- NOW AT v0.1.24 (2026-07-13), real hardware LIVE; the user runs the INSTALLED (Velopack) UI, not from
+- 2027-01-01: released as 0.1.25, all three parts. What happened since is under "Open items".
+- AT v0.1.24 (2026-07-13), real hardware LIVE; the user runs the INSTALLED (Velopack) UI, not from
   source. Everything below is detailed in the Decisions Log. Since the v0.1.9-0.1.12 hardening: UI
   VELOPACK auto-update (0.1.13, release-ui.yml + in-app banner); window/tab-state persistence (0.1.14);
   app icon (0.1.15). Then the GAME-SERVER SECTION arc (approved multi-slice plan, file
@@ -215,7 +243,7 @@ Decisions Log / Known Edges before starting the next phase (house rule:
   (Avalonia 12 shell). Tests: TestFakes (InMemoryAgentTransport, FakeServiceController) +
   Core.Tests.
 - Repo: local git initialized, remote `origin` set to
-  https://github.com/matthewjenner/ServerCenter (public; no secrets or doxxable content;
+  https://github.com/Odd-Acre-Studios/ServerCenter (moved there 2027-01-01; public; no secrets or doxxable content;
   `.gitignore` excludes secrets/certs/db). User makes all commits (nothing committed yet).
 - Docs: `architecture.md`, `phase-0-contracts.md`, `backup-restore-runbook.md`,
   `testing.md`, `build-and-update.md`, this workplan.
@@ -882,7 +910,7 @@ Windows, reuse before bespoke.
   tree on the hypervisor. Fix: publish the controller as a GHCR image. Added `release-controller.yml`
   (version-gated on VersionPrefix, tag controller-v<version>; docker login-action@v4 / setup-buildx@v4
   / build-push@v7 - verified latest) that builds Deploy/controller/Dockerfile and pushes
-  ghcr.io/matthewjenner/servercenter-controller:<version>+:latest. `Deploy/controller/docker-compose.yml`
+  ghcr.io/matthewjenner/servercenter-controller:<version>+:latest (under odd-acre-studios since 2027-01-01). `Deploy/controller/docker-compose.yml`
   now references `image:` (build block commented for local dev) - the hypervisor copies JUST that file
   + a templates/ dir and runs `docker compose pull && up -d` (no source, no SDK). One-time: GHCR
   package -> public (public repo) or `docker login ghcr.io`. This un-defers the image-controller
@@ -1152,7 +1180,7 @@ Windows, reuse before bespoke.
 - 2026-07-09: SQLite (WAL), backed up via `VACUUM INTO` -> versioned S3, IAM scoped to one
   bucket, creds injected at runtime, lifecycle-expire old versions.
 - 2026-07-09: Solution format `.slnx`; folders Title Case; repo public at
-  matthewjenner/ServerCenter; user makes all commits.
+  matthewjenner/ServerCenter (Odd-Acre-Studios/ServerCenter since 2027-01-01); user makes all commits.
 - 2026-07-09: Avalonia on 12.1.0. The inherited "stay on 11.x" pin was re-verified and
   found stale for this greenfield project - the DataGrid-lagging blocker is resolved
   (DataGrid 12.1.0 ships in lockstep with core). AwesomeAssertions for assertions (FA >= 7

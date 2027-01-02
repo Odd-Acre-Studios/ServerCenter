@@ -29,7 +29,7 @@ single command (nothing copied from a workstation - it all comes from the GitHub
 public GHCR image):
 
 ```bash
-curl -L -O https://github.com/matthewjenner/ServerCenter/releases/download/agent-v<version>/servercenter-agent-<version>-linux-x64.tar.gz
+curl -L -O https://github.com/Odd-Acre-Studios/ServerCenter/releases/download/agent-v<version>/servercenter-agent-<version>-linux-x64.tar.gz
 mkdir agent && tar -xzf servercenter-agent-<version>-linux-x64.tar.gz -C agent && cd agent
 sudo ./install.sh --with-controller
 ```
@@ -53,7 +53,7 @@ Controller-only alternative (a box that is not itself a managed node): copy just
 On each guest VM (same tarball; the VM keeps running - you are only adding a systemd service):
 
 ```bash
-curl -L -O https://github.com/matthewjenner/ServerCenter/releases/download/agent-v<version>/servercenter-agent-<version>-linux-x64.tar.gz
+curl -L -O https://github.com/Odd-Acre-Studios/ServerCenter/releases/download/agent-v<version>/servercenter-agent-<version>-linux-x64.tar.gz
 mkdir agent && tar -xzf servercenter-agent-<version>-linux-x64.tar.gz -C agent && cd agent
 sudo ./install.sh --controller <host-lan-ip>            # or --controller http://<host>:5080
 ```
@@ -98,7 +98,7 @@ curl --http2-prior-knowledge -sX POST http://<host>:5080/jobs/update-apply \
 Verify: the job runs `apt-get update` + `apt-get upgrade -y` on node zero and reaches Succeeded; a
 note reports whether a reboot is required. For a Plex update, store a policy with
 `"what":{"provider":"plex"}` and `"how":"stop-update-start"`, and dispatch with a `serviceUnit`.
-Also confirm onboarding neuter: `systemctl is-enabled apt-daily.timer` is `masked`.
+Ubuntu's own automatic updates aren't touched: the code that turns them off (`UnattendedUpgradesNeutralizer`) is never called.
 
 ## 6. libvirt / VM lifecycle - Phase 6  [works today]
 
@@ -157,14 +157,18 @@ define + cloud-init that actually boots it is Tier-3 - see gaps.)
 
 ## 9. Controller backup drill  [manual until ~1.0]
 
-S3 backup is deferred. For now, snapshot the precious state with a consistent copy (never copy the
-live file):
+S3 backup is deferred. For now, copy the data while the controller is stopped (never copy the live file). Its update timer
+would start it again, so stop that first. The image has no `sqlite3`, so the earlier command here couldn't work. Not tried yet:
 
 ```bash
-docker exec servercenter-controller sh -c 'sqlite3 /data/servercenter.db "VACUUM INTO '\''/data/backup.db'\''"'
+sudo systemctl stop servercenter-controller-update.timer
+docker stop servercenter-controller
+docker cp servercenter-controller:/data ./servercenter-data
+docker start servercenter-controller
+sudo systemctl start servercenter-controller-update.timer
 ```
 
-Copy `/data/backup.db` off-box. Test the restore into a scratch controller before trusting it.
+The copy has passwords and a private key in plain text. Keep it off-box, somewhere safe. Test the restore into a scratch controller before trusting it.
 
 ## 10. Auto-update (controller-distributed)  [works today]
 
@@ -207,7 +211,8 @@ sudo systemctl disable --now servercenter-controller-update.timer 2>/dev/null ||
 sudo rm -f /etc/systemd/system/servercenter-controller-update.service /etc/systemd/system/servercenter-controller-update.timer
 sudo systemctl daemon-reload
 sudo rm -rf /opt/servercenter-controller
-sudo docker image rm ghcr.io/matthewjenner/servercenter-controller:latest 2>/dev/null || true
+sudo docker image rm ghcr.io/odd-acre-studios/servercenter-controller:latest 2>/dev/null || true
+sudo docker image rm ghcr.io/matthewjenner/servercenter-controller:latest 2>/dev/null || true   # the name until 0.1.25
 ```
 `down -v` deletes the `controller-data` volume (CA + node registry) - fine for a dev reset, but in
 real operation that volume is your one-backup surface: keep it (`down` without `-v`) or back it up

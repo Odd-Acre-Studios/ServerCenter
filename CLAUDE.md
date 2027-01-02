@@ -28,6 +28,7 @@ Three declarative surfaces, all controller-owned versioned data: **game capabili
 ## Docs (pull in as needed)
 
 - Living build tracker + Decisions Log (READ FIRST on cold load) → `/Docs/workplan.md`
+- What the app does today and what depends on it, for the remake → `/Docs/HANDOFF.md`
 - Architecture overview → `/Docs/architecture.md`
 - Contracts (protobuf envelope, job state machine, SQLite schema, agent interfaces, capability/`ICapability`, `UpdatePolicy`, `BuildRecipe`) → `/Docs/phase-0-contracts.md` (proto files in `/Contracts`)
 - **Conventions and standards** (style, scripts, pins, versioning/release rule, ASCII, secrets) → `/Docs/conventions.md`
