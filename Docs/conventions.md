@@ -45,7 +45,10 @@ em/en dashes, no unicode ellipsis, no curly quotes. Use `-` and `...`.
 
 All repo scripts are **bash (`.sh`)**, run from Git Bash on Windows. Do not add `.ps1` scripts for
 repo tooling; if an interactive Windows launcher is needed, use bash with background jobs and a
-trap-based cleanup. Current scripts: `bump-version.sh`, `run.sh`, `publish-agent.sh`, `dev-stack.sh`.
+trap-based cleanup. Current scripts: `bump-version.sh`, `run.sh`, `run-ui.sh`, `publish-agent.sh`, `dev-stack.sh`,
+and three that only start the C# program in `tools/RepoTools`: `setup.sh` (run once after cloning: gets
+gitleaks and turns on the commit hook), `release-check.sh` (is this version out yet?), and
+`check-repo.sh` (looks for secrets in every commit; starts gitleaks itself).
 
 Exception, from Phase 8 onward: Windows **agent/deploy** `.ps1` scripts that ship to a node must run
 on **Windows PowerShell 5.x** - ASCII only, no `??` operator, no PowerShell 7 syntax.

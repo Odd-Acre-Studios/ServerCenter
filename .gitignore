@@ -38,3 +38,6 @@ agent-identity/
 # OS cruft
 .DS_Store
 Thumbs.db
+
+# Tools for this repo only, fetched by Scripts/setup.sh
+.tools/

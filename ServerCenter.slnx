@@ -12,7 +12,11 @@
     <Project Path="Src/ServerCenter.Controller/ServerCenter.Controller.csproj" />
     <Project Path="Src/ServerCenter.Ui/ServerCenter.Ui.csproj" />
   </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/RepoTools/RepoTools.csproj" />
+  </Folder>
   <Folder Name="/Tests/">
+    <Project Path="Tests/RepoTools.Tests/RepoTools.Tests.csproj" />
     <Project Path="Tests/ServerCenter.TestFakes/ServerCenter.TestFakes.csproj" />
     <Project Path="Tests/ServerCenter.Core.Tests/ServerCenter.Core.Tests.csproj" />
     <Project Path="Tests/ServerCenter.Capabilities.Tests/ServerCenter.Capabilities.Tests.csproj" />

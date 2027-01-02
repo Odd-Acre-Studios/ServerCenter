@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+#
+# Stops a commit that has a secret or a personal detail in it; the rules are in .gitleaks.toml. Scripts/setup.sh turns this on.
+# CI looks again, at every commit, but then it is already on GitHub.
+#
+set -euo pipefail
+
+cd "$(git rev-parse --show-toplevel)"
+PATH="$PWD/.tools:$PATH"
+if ! command -v gitleaks >/dev/null 2>&1; then
+    echo "The commit was stopped: gitleaks, which looks for secrets, was not found. Run ./Scripts/setup.sh and try again." >&2
+    exit 1
+fi
+if ! gitleaks git --staged --config .gitleaks.toml --redact --no-banner --verbose; then
+    echo "The commit was stopped: there is a secret or a personal detail in it; see above." >&2
+    echo "Use stand-ins instead: example.com, 192.0.2.1, %USERPROFILE%, someone@example.com. For a real site the app needs, add it to .gitleaks.toml." >&2
+    exit 1
+fi
