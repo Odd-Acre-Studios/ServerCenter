@@ -148,7 +148,7 @@ The replacement shouldn't promise these as "already there".
 
 1. Read Matt's answers below; they decide what is rebuilt.
 2. Copy the `agent.env` files. The database only as a safety copy: nothing in it has to move, and there are no templates.
-3. Build the replacement for what Matt uses: the overview, service restart, the `apt` and `plex` updates, and start/stop/restart of machines. No game servers.
+3. Build the replacement for what Matt uses: the overview, service restart, the `apt` and `plex` updates, whether SteamCMD is there and up to date, and start/stop/restart of machines, also on the computers that run games. Not the automatic setup of game servers.
 4. Run both side by side on one computer. They don't get in each other's way if the replacement uses other names, folders and ports. Never let both update the same computer at the same time: `apt` locks.
 5. Move the computers over one at a time. On each: turn off `servercenter-agent-update.timer` first, then `servercenter-agent`.
 6. Last, on the hypervisor: turn off `servercenter-controller-update.timer`, then stop the container. Keep the `controller-data` volume until the replacement has proven itself. `docker compose down -v` deletes it.
@@ -183,8 +183,10 @@ These go before anything above that says otherwise.
 1. **Computers:** the hypervisor and 4 virtual machines, and all of them are in the app.
 2. **Buttons:** Matt uses all of them: the overview, service restart, updates, Plex, and start/stop/restart of machines. Updating Plex and running updates is what
    Matt does most, so those come first.
-3. **Game servers: leave them all out of the remake.** Matt never set one up with this app, because that part never worked well; a script was easier. That
-   drops the Servers tab, recipes, game definitions, config files and templates. Other things may be added later.
+3. **Game servers: Matt runs some, and they stay.** Their computers are in the app like any other: overview, restarting a game's service, updates, and
+   start/stop/restart of the machine must all work for them. **Only the automatic setup of game servers is left out**, which is what the Servers tab was for:
+   installing them, recipes, game definitions, config files and templates. Matt never used it, because it never worked well; a script was easier. Other
+   things may be added later.
 4. **Own policies, games, recipes, templates:** none. The built-in `apt` and `plex` policies are enough to start with.
 5. **Certificates:** Matt doesn't believe there are any. Not checked on the server.
 6. **Ubuntu's own automatic updates:** Matt believes they are still on. Not checked. So the remake has to cope with `apt` being locked by them.
@@ -197,5 +199,9 @@ is Ubuntu or a virtual machine.
 
 **What follows from this (Claude's reading, not Matt's words):**
 - No data has to move. Nothing in the database was made by hand, and the computers register themselves. The job history starts empty.
-- The `steamcmd` update goes too, because it only served game servers.
+- **SteamCMD: a status, no update button** (Matt, 2027-01-02). Each computer shows whether SteamCMD is installed and whether it is out of date. It updates itself
+  every time it runs, so an old one is a sign of trouble.
+  - Possible, though the old code says it has no version to compare: Valve publishes the newest one at `https://media.steampowered.com/client/steam_cmd_linux`
+    (`"version"`, read 2027-01-02). The installed one should be in SteamCMD's own `package` folder (guess, check it on a real server).
+  - An old one can also just mean that it hasn't run since Valve's last release. So show when it last ran too: old **after** a run is the real warning.
 - Today anybody on the home network can run things as root through this app, because it has no login. The remake needs one from its first version.

@@ -25,6 +25,7 @@ keywords = ["http", "ws"]
     '''(?i)^(.+\.)?nuget\.org$''',
     '''(?i)^(.+\.)?w3\.org$''',
     '''(?i)^plex\.tv$''', # the Plex updater reads its list of versions
+    '''(?i)^media\.steampowered\.com$''', # Valve's public list of SteamCMD versions, for the remake
     '''(?i)^(your-)?(controller-)?host$''',
     '''^(10\.0\.0\.2|192\.168\.1\.10)$''', # the example addresses in the docs and the UI; they are in the history
   ]
